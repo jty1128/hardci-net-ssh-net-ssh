@@ -190,10 +190,12 @@ module Net
 
       def send_pending
         begin
-          pending = output.length
-          result = super
-          @on_sent.call(pending - output.length) if @on_sent && output.length < pending
-          result
+          sent = write_nonblock(output.to_s, exception: false)
+          return false if sent == :wait_writable
+
+          output.consume!(sent)
+          @on_sent.call(sent) if @on_sent && sent > 0
+          sent > 0
         rescue Errno::ECONNRESET => e
           debug { "connection was reset => shallowing exception:#{e}" }
           return 0
